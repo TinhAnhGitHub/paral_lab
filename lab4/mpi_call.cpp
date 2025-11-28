@@ -29,7 +29,7 @@ int main(int argc, char**argv){
     if (rank == 0){
         input.assign(N*N, 0.0);
 
-        std::ifstream file("/home/tinhanh/Desktop/lab/lab2/radioactive_matrix.csv");
+        std::ifstream file("./radioactive_matrix.csv");
         if (!file.is_open()) {
             std::cerr << "Error: could not open file\n";
             return 1;
@@ -161,6 +161,7 @@ int main(int argc, char**argv){
         //                 << global_uncontaminated << std::endl;
 
         MPI_Barrier(MPI_COMM_WORLD);
+        current_iter++;
     }
 
     if (rank == 0){
