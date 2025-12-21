@@ -16,8 +16,8 @@ int main(int argc, char**argv){
     const int N = 4000;
     const double D = 1000.0;
     const int ITER = 100;
-    const double k = 10e-4;
-    const double lambda = 30e-5;
+    const double k = 1e-4;
+    const double lambda = 3e-5;
     const double ux = 3.3;
     const double uy = 1.4;
     const double dx = 10.0;
@@ -114,36 +114,38 @@ int main(int argc, char**argv){
 
         MPI_Isend(&local_current[local_rows * N], N, MPI_DOUBLE, rank_down, 0, MPI_COMM_WORLD, &reqs[2]);
         MPI_Irecv(&local_current[0], N, MPI_DOUBLE, rank_up, 0, MPI_COMM_WORLD, &reqs[3]);
-        MPI_Waitall(4, reqs, MPI_STATUSES_IGNORE);
+        
+        
 
         
         for(int i = 1; i <= local_rows; i++){
             for (int j = 0; j < N; j++){
                 double Cij = local_current[i*N + j];
-
                 
                 double Cim1j = (i == 1 && rank == 0) ? 0.0 : local_current[(i - 1) * N + j];
                 double Cip1j = (i == local_rows && rank == size - 1) ? 0.0 : local_current[(i + 1) * N + j];
                 double Cijm1 = (j == 0) ? 0.0 : local_current[i * N + j - 1];
                 double Cijp1 = (j == N - 1) ? 0.0 : local_current[i * N + j + 1];
     
-                double adv_x = ux * (Cij - Cijm1) / dx; 
-                double adv_y = uy * (Cij - Cim1j) / dy; 
-
+                double adv_x = ux * (Cij - Cim1j) / dx;
+                double adv_y = uy * (Cij - Cijm1) / dy;
+                
                 double term_x = (Cijp1 - 2 * Cij + Cijm1) / (dx * dx);
                 double term_y = (Cip1j - 2 * Cij + Cim1j) / (dy * dy);
-
                 double laplace = term_x + term_y;
+                
                 double DCdt = -adv_x - adv_y + D * laplace - (k + lambda) * Cij;
-                local_result[i * N + j] = Cij + dt * DCdt;
+                local_result[(i + 1) * N + j] = Cij + dt * DCdt;
 
 
             }
         }
+
+        MPI_Waitall(4, reqs, MPI_STATUSES_IGNORE);
+
         
         
         std::swap(local_current, local_result);
-
 
         int local_uncontaminated_block_number = 0;
         for (int i = 1; i <= local_rows; i++){
@@ -156,9 +158,9 @@ int main(int argc, char**argv){
 
         int global_uncontaminated = 0;
         MPI_Reduce(&local_uncontaminated_block_number, &global_uncontaminated, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);
-        // if (rank == 0 && (iter % 10 == 0))
-        //         std::cout << "Iteration " << iter << " | Uncontaminated cells: "
-        //                 << global_uncontaminated << std::endl;
+        if (rank == 0 && (iter % 10 == 0))
+                std::cout << "Iteration " << iter << " | Uncontaminated cells: "
+                        << global_uncontaminated << std::endl;
 
         MPI_Barrier(MPI_COMM_WORLD);
         current_iter++;
